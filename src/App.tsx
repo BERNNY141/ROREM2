@@ -13,12 +13,17 @@ function App() {
 
   // Check authentication status and user role
   useEffect(() => {
+    console.log('App: Starting authentication check...');
+    
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('App: Session retrieved:', session ? 'User logged in' : 'No user');
       setUser(session?.user ?? null);
       if (session?.user) {
+        console.log('App: Fetching user profile for user:', session.user.id);
         fetchUserProfile(session.user.id);
       } else {
+        console.log('App: No user session, setting loading to false');
         setLoading(false);
       }
     });
@@ -27,6 +32,7 @@ function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      console.log('App: Auth state changed:', _event, session ? 'User present' : 'No user');
       setUser(session?.user ?? null);
       if (session?.user) {
         await fetchUserProfile(session.user.id);
@@ -41,6 +47,7 @@ function App() {
 
   const fetchUserProfile = async (userId: string) => {
     try {
+      console.log('App: Starting profile fetch for user:', userId);
       setProfileLoading(true);
       
       const { data: profile, error } = await supabase
@@ -50,16 +57,18 @@ function App() {
         .single();
 
       if (error) {
-        console.error('Error fetching user profile:', error);
+        console.error('App: Error fetching user profile:', error);
         // If profile doesn't exist, assume customer
         setIsProvider(false);
       } else {
+        console.log('App: Profile fetched successfully:', profile);
         setIsProvider(profile?.is_service_provider || false);
       }
     } catch (error) {
-      console.error('Error fetching user profile:', error);
+      console.error('App: Unexpected error fetching user profile:', error);
       setIsProvider(false);
     } finally {
+      console.log('App: Profile loading complete, setting loading states to false');
       setProfileLoading(false);
       setLoading(false);
     }

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { X, CreditCard, Smartphone, Building, AlertCircle, CheckCircle, Upload, Eye, EyeOff } from 'lucide-react';
-import { paymentService } from '../services/paymentService';
 
-// Ghana Mobile Money Providers (moved from paymentService to avoid circular imports)
+// Ghana Mobile Money Providers
 const MOBILE_MONEY_PROVIDERS = [
   {
     id: 'mtn',
@@ -126,22 +125,17 @@ const GhanaPaymentModal: React.FC<GhanaPaymentModalProps> = ({
     setError('');
     
     try {
-      const result = await paymentService.processMobileMoneyPayment(
-        paymentRequestId,
-        mobileMoneyForm.phoneNumber,
-        mobileMoneyForm.provider
-      );
-
-      if (result.success) {
-        setSuccess(result.message);
-        // Start polling for payment status
-        pollPaymentStatus(result.reference);
-      } else {
-        setError(result.error?.message || 'Payment failed');
-      }
+      // Simulate payment processing for demo
+      setTimeout(() => {
+        const transactionId = `MOMO_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        setSuccess('Mobile Money payment initiated successfully!');
+        setTimeout(() => {
+          onPaymentComplete(selectedMethod, transactionId);
+          onClose();
+        }, 2000);
+      }, 3000);
     } catch (error) {
       setError('An unexpected error occurred');
-    } finally {
       setProcessing(false);
     }
   };
@@ -151,20 +145,19 @@ const GhanaPaymentModal: React.FC<GhanaPaymentModalProps> = ({
     setError('');
     
     try {
-      const result = await paymentService.processBankTransferPayment(
-        paymentRequestId,
-        bankTransferForm.transferType
-      );
-
-      if (result.success) {
-        setBankDetails(result.data?.bankDetails);
-        setSuccess(result.message);
-      } else {
-        setError(result.error?.message || 'Bank transfer setup failed');
-      }
+      // Simulate bank transfer setup
+      setTimeout(() => {
+        setBankDetails({
+          bankName: 'GCB Bank Limited',
+          accountName: 'ROREM SERVICES LTD',
+          accountNumber: '1234567890',
+          reference: `ROREM_BANK_${paymentRequestId}_${Date.now()}`
+        });
+        setSuccess('Please transfer the amount to the provided bank details');
+        setProcessing(false);
+      }, 2000);
     } catch (error) {
       setError('An unexpected error occurred');
-    } finally {
       setProcessing(false);
     }
   };
@@ -174,59 +167,19 @@ const GhanaPaymentModal: React.FC<GhanaPaymentModalProps> = ({
     setError('');
     
     try {
-      const result = await paymentService.processCardPayment(
-        paymentRequestId,
-        {
-          ...cardForm,
-          expiryMonth: parseInt(cardForm.expiryMonth),
-          expiryYear: parseInt(cardForm.expiryYear)
-        }
-      );
-
-      if (result.success) {
-        setSuccess('Card payment is being processed...');
-        pollPaymentStatus(result.reference);
-      } else {
-        setError(result.error?.message || 'Card payment failed');
-      }
+      // Simulate card payment processing
+      setTimeout(() => {
+        const transactionId = `CARD_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        setSuccess('Card payment processed successfully!');
+        setTimeout(() => {
+          onPaymentComplete(selectedMethod, transactionId);
+          onClose();
+        }, 2000);
+      }, 3000);
     } catch (error) {
       setError('An unexpected error occurred');
-    } finally {
       setProcessing(false);
     }
-  };
-
-  const pollPaymentStatus = async (reference: string) => {
-    const maxAttempts = 30; // 5 minutes with 10-second intervals
-    let attempts = 0;
-
-    const poll = async () => {
-      try {
-        const result = await paymentService.verifyPayment(reference);
-        
-        if (result.success && result.status === 'completed') {
-          onPaymentComplete(selectedMethod, result.transactionId);
-          onClose();
-          return;
-        }
-        
-        if (result.status === 'failed') {
-          setError('Payment failed. Please try again.');
-          return;
-        }
-
-        attempts++;
-        if (attempts < maxAttempts) {
-          setTimeout(poll, 10000); // Poll every 10 seconds
-        } else {
-          setError('Payment verification timeout. Please check your payment status.');
-        }
-      } catch (error) {
-        setError('Failed to verify payment status');
-      }
-    };
-
-    setTimeout(poll, 5000); // Start polling after 5 seconds
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
