@@ -7,18 +7,9 @@ interface HeaderProps {
   onSignOut: () => void;
   activeSection: string;
   setActiveSection: (section: 'home' | 'marketplace' | 'history' | 'contacts') => void;
-  isProvider?: boolean;
-  onBecomeProvider?: () => void;
 }
 
-export default function Header({ 
-  user, 
-  onSignOut, 
-  activeSection, 
-  setActiveSection, 
-  isProvider = false,
-  onBecomeProvider 
-}: HeaderProps) {
+export default function Header({ user, onSignOut, activeSection, setActiveSection }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleSignOut = async () => {
@@ -99,20 +90,12 @@ export default function Header({
             >
               Contacts
             </button>
-            {!isProvider && (
-              <button
-                onClick={() => {
-                  if (onBecomeProvider) {
-                    onBecomeProvider();
-                  } else {
-                    alert('Join as Provider feature - would navigate to provider registration');
-                  }
-                }}
-                className="text-gray-700 hover:text-green-600 px-3 py-2 rounded-md text-sm font-medium transition-colors"
-              >
-                Join as Provider
-              </button>
-            )}
+            <button
+              onClick={() => alert('Join as Provider feature - would navigate to provider registration')}
+              className="text-gray-700 hover:text-green-600 px-3 py-2 rounded-md text-sm font-medium transition-colors"
+            >
+              Join as Provider
+            </button>
           </nav>
 
           {/* Emergency Call Button & User Menu */}
@@ -202,11 +185,7 @@ export default function Header({
             
             <button
               onClick={() => {
-                if (onBecomeProvider) {
-                  onBecomeProvider();
-                } else {
-                  alert('Join as Provider feature - would navigate to provider registration');
-                }
+                alert('Join as Provider feature - would navigate to provider registration');
                 setIsMenuOpen(false);
               }}
               className="w-full text-left flex items-center space-x-3 px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-green-600 hover:bg-green-50 transition-colors"

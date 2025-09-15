@@ -1,98 +1,127 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useEffect } from 'react';
 import { supabase } from './lib/supabase';
 import AuthPage from './pages/AuthPage';
-import CustomerDashboard from './pages/CustomerDashboard';
-import ProviderDashboard from './pages/ProviderDashboard';
+import Header from './components/Header';
+import Hero from './components/Hero';
+import ServiceMarketplace from './components/ServiceMarketplace';
+import LocationInput from './components/LocationInput';
+import EmergencyContacts from './components/EmergencyContacts';
+import ServiceHistory from './components/ServiceHistory';
+import ActiveServiceRequest from './components/ActiveServiceRequest';
+import GhanaPaymentModal from './components/GhanaPaymentModal';
+import RatingReviewModal from './components/RatingReviewModal';
+import Footer from './components/Footer';
+import { ServiceProvider, ServiceCategory } from './lib/supabase';
 import { User } from '@supabase/supabase-js';
+
+export interface ServiceRequest {
+  id: string;
+  serviceCategory: ServiceCategory;
+  provider: ServiceProvider;
+  userLocation: { latitude: number; longitude: number };
+  address: string;
+  estimatedPrice: number;
+  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+  createdAt: Date;
+}
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [isProvider, setIsProvider] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
-  const [profileLoading, setProfileLoading] = useState(false);
+  const [activeSection, setActiveSection] = useState<'home' | 'marketplace' | 'history' | 'contacts'>('home');
+  const [currentServiceRequest, setCurrentServiceRequest] = useState<ServiceRequest | null>(null);
+  const [requestStatus, setRequestStatus] = useState<'idle' | 'selectingService' | 'selectingProvider' | 'inProgress' | 'completed'>('idle');
+  const [paymentRequestId, setPaymentRequestId] = useState<string>('');
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [completedService, setCompletedService] = useState<ServiceRequest | null>(null);
 
-  // Check authentication status and user role
+  // Check authentication status
   useEffect(() => {
-    console.log('App: Starting authentication check...');
-    
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
-      console.log('App: Session retrieved:', session ? 'User logged in' : 'No user');
       setUser(session?.user ?? null);
-      if (session?.user) {
-        console.log('App: Fetching user profile for user:', session.user.id);
-        fetchUserProfile(session.user.id);
-      } else {
-        console.log('App: No user session, setting loading to false');
-        setLoading(false);
-      }
+      setLoading(false);
     });
 
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      console.log('App: Auth state changed:', _event, session ? 'User present' : 'No user');
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-      if (session?.user) {
-        await fetchUserProfile(session.user.id);
-      } else {
-        setIsProvider(false);
-        setLoading(false);
-      }
+      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchUserProfile = async (userId: string) => {
-    try {
-      console.log('App: Starting profile fetch for user:', userId);
-      setProfileLoading(true);
-      
-      const { data: profile, error } = await supabase
-        .from('app_e3a0cf4375_user_profiles')
-        .select('is_service_provider')
-        .eq('user_id', userId)
-        .single();
+  const handleServiceRequest = (serviceCategory: ServiceCategory, provider: ServiceProvider, userLocation: { latitude: number; longitude: number }, address: string, estimatedPrice: number) => {
+    const newRequest: ServiceRequest = {
+      id: `req_${Date.now()}`,
+      serviceCategory,
+      provider,
+      userLocation,
+      address,
+      estimatedPrice,
+      status: 'pending',
+      createdAt: new Date(),
+    };
+    
+    setCurrentServiceRequest(newRequest);
+    setRequestStatus('inProgress');
+    setActiveSection('home'); // Navigate to home to show active request
+  };
 
-      if (error) {
-        console.error('App: Error fetching user profile:', error);
-        // If profile doesn't exist, assume customer
-        setIsProvider(false);
-      } else {
-        console.log('App: Profile fetched successfully:', profile);
-        setIsProvider(profile?.is_service_provider || false);
-      }
-    } catch (error) {
-      console.error('App: Unexpected error fetching user profile:', error);
-      setIsProvider(false);
-    } finally {
-      console.log('App: Profile loading complete, setting loading states to false');
-      setProfileLoading(false);
-      setLoading(false);
+  const handleServiceComplete = () => {
+    if (currentServiceRequest) {
+      const completedRequest = { ...currentServiceRequest, status: 'completed' as const };
+      setCurrentServiceRequest(completedRequest);
+      setCompletedService(completedRequest);
+      
+      // Create payment request
+      const mockPaymentRequestId = `pay_${Date.now()}`;
+      setPaymentRequestId(mockPaymentRequestId);
+      setShowPaymentModal(true);
     }
+  };
+
+  const handlePaymentComplete = (paymentMethod: string, transactionId: string) => {
+    setShowPaymentModal(false);
+    setShowRatingModal(true);
+  };
+
+  const handleRatingComplete = () => {
+    setShowRatingModal(false);
+    setCurrentServiceRequest(null);
+    setCompletedService(null);
+    setRequestStatus('idle');
+  };
+
+  const handleCancelService = () => {
+    if (currentServiceRequest) {
+      setCurrentServiceRequest({ ...currentServiceRequest, status: 'cancelled' });
+    }
+    setCurrentServiceRequest(null);
+    setRequestStatus('idle');
   };
 
   const handleSignOut = async () => {
     try {
       await supabase.auth.signOut();
       setUser(null);
-      setIsProvider(false);
     } catch (error) {
       console.error('Error signing out:', error);
     }
   };
 
-  // Show loading spinner while checking auth and profile
-  if (loading || profileLoading) {
+  // Show loading spinner while checking auth
+  if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-green-50 to-green-100 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-green-700 font-medium">
-            {loading ? 'Loading...' : 'Setting up your dashboard...'}
-          </p>
+          <p className="text-green-700 font-medium">Loading...</p>
         </div>
       </div>
     );
@@ -103,24 +132,79 @@ function App() {
     return <AuthPage />;
   }
 
-  // Show appropriate dashboard based on user role
-  if (isProvider) {
-    return (
-      <ProviderDashboard 
+  // Show main app if user is authenticated
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header 
         user={user} 
         onSignOut={handleSignOut}
-        onRoleChange={() => fetchUserProfile(user.id)}
+        activeSection={activeSection}
+        setActiveSection={setActiveSection}
       />
-    );
-  } else {
-    return (
-      <CustomerDashboard 
-        user={user} 
-        onSignOut={handleSignOut}
-        onBecomeProvider={() => fetchUserProfile(user.id)}
-      />
-    );
-  }
+      
+      <main className="pt-20">
+        {activeSection === 'home' && !currentServiceRequest && (
+          <>
+            <Hero setActiveSection={setActiveSection} />
+          </>
+        )}
+        
+        {activeSection === 'home' && currentServiceRequest && (
+          <div className="container mx-auto px-4 py-8">
+            <ActiveServiceRequest
+              serviceRequest={currentServiceRequest}
+              onServiceComplete={handleServiceComplete}
+              onCancelService={handleCancelService}
+            />
+          </div>
+        )}
+        
+        {activeSection === 'marketplace' && (
+          <ServiceMarketplace onServiceRequest={handleServiceRequest} />
+        )}
+        
+        {activeSection === 'history' && (
+          <div className="container mx-auto px-4 py-8">
+            <ServiceHistory onRateService={(service) => {
+              setCompletedService(service);
+              setShowRatingModal(true);
+            }} />
+          </div>
+        )}
+        
+        {activeSection === 'contacts' && (
+          <div className="container mx-auto px-4 py-8">
+            <EmergencyContacts />
+          </div>
+        )}
+      </main>
+      
+      {/* Payment Modal */}
+      {showPaymentModal && completedService && (
+        <GhanaPaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => setShowPaymentModal(false)}
+          amount={completedService.estimatedPrice}
+          serviceName={completedService.serviceCategory.name}
+          providerName={completedService.provider.business_name}
+          paymentRequestId={paymentRequestId}
+          onPaymentComplete={handlePaymentComplete}
+        />
+      )}
+
+      {/* Rating Modal */}
+      {showRatingModal && completedService && (
+        <RatingReviewModal
+          isOpen={showRatingModal}
+          onClose={() => setShowRatingModal(false)}
+          serviceRequest={completedService}
+          onRatingComplete={handleRatingComplete}
+        />
+      )}
+      
+      <Footer />
+    </div>
+  );
 }
 
 export default App;

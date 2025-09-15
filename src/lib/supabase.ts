@@ -3,12 +3,6 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-console.log('Supabase URL from .env:', supabaseUrl); // Add this line
-console.log('Supabase Anon Key from .env:', supabaseAnonKey); // Add this line
-
-// ... (rest of your code)
-
-
 // Check for missing or placeholder values
 if (!supabaseUrl || !supabaseAnonKey || 
     supabaseUrl.includes('your_supabase_project_url') || 
